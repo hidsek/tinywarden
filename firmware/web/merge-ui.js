@@ -1,6 +1,7 @@
 // The merge page (/merge). Opens two vaults in the browser, shows how they differ, lets the person
 // choose per item, and saves one password-protected export. Nothing is sent anywhere except, when
-// "この基板から取る" is used, the login hash to the board (same as the status page's backup).
+// "この基板から取る" is used, the login hash to the board (same as the status page's backup), and,
+// when "この基板に直接書き込む" is used, the missing items encrypted with the board's user key.
 // Every value from a vault is shown with textContent, never as HTML.
 import * as tw from "./twcrypto.js";
 import * as mg from "./merge.js";
@@ -20,6 +21,9 @@ const el = (tag, props = {}, ...kids) => {
 
 const sides = { A: null, B: null }; // opened plain exports
 const names = { A: "", B: "" };   // where each came from
+// Sides opened with "この基板から取る": what is needed to write back without asking again.
+// {email, mph (login hash, not the password), userKey}
+const boards = { A: null, B: null };
 let pairs = [];
 let show = null; // null: pick automatically
 let reveal = false;
@@ -31,6 +35,8 @@ const JA = {
   "Username or master password is incorrect": "ユーザー名かマスターパスワードが違います（失敗の回数に数えました）",
   "Old format. Erase the device and set it up again": "0.3より前の形式の保管庫です。エクスポートしてから全部消して、作り直してください（マニュアルの「0.3への移し方」）",
   "Too many failed attempts. The device has been erased": "失敗が多すぎたので、tinywardenの中身を全部消しました",
+  "Press the button on the device within 30 seconds": "30秒以内にBOOTボタンが押されませんでした",
+  "Username or password is incorrect. Try again": "ユーザー名かマスターパスワードが違います（失敗の回数に数えました）",
 };
 
 // ---------------------------------------------------------------- the two inputs
@@ -76,7 +82,7 @@ function buildSide(name) {
   const say = (t, cls = "mute") => { msg.textContent = t; msg.className = cls; };
   let doc = null;
 
-  const clear = () => { sides[name] = null; names[name] = ""; say(""); update(); };
+  const clear = () => { sides[name] = null; names[name] = ""; boards[name] = null; say(""); update(); };
   rFile.onchange = rBoard.onchange = () => {
     filePane.hidden = !rFile.checked;
     boardPane.hidden = !rBoard.checked;
@@ -137,6 +143,7 @@ function buildSide(name) {
       } else plain = doc;
       pw.value = "";
       names[name] = file.files[0]?.name ?? "";
+      boards[name] = null;
       opened(plain, note);
     } catch (e) {
       say(e instanceof tw.MacError ? (tw.isTwBackup(doc) ? "ユーザー名かパスワードが違います。" : "パスワードが違います。")
@@ -167,9 +174,11 @@ function buildSide(name) {
         throw new Error(JA[j.message] ?? j.message ?? String(r.status));
       }
       say("読み出し中…");
-      const res = await tw.openTwBackup(await r.json(), p, () => {}, em);
+      const raw = await r.json();
+      const res = await tw.openTwBackup(raw, p, () => {}, em);
       mpw.value = "";
       names[name] = "この基板";
+      boards[name] = { email: em, mph, userKey: res.userKey };
       opened(res.plain, "");
     } catch (e) {
       say("取れませんでした: " + (e.message || e), "ng");
@@ -213,7 +222,14 @@ function show1(item, field, exp) {
   if (field === "folder") return (exp?.folders ?? []).find((f) => f.id === item.folderId)?.name ?? "";
   const v = get(item, field);
   if (isEmpty(v)) return "";
-  if (field === "login.uris") return v.map((u) => u?.uri).filter(Boolean).join("\n");
+  // URLs: the first one on one line, shortened; notes: never shown (people keep secrets in them), only the length
+  if (field === "login.uris") {
+    const list = v.map((u) => u?.uri).filter(Boolean);
+    if (!list.length) return "";
+    const first = list[0].replace(/^https?:\/\//, "");
+    return (first.length > 40 ? first.slice(0, 40) + "…" : first) + (list.length > 1 ? `（ほか ${list.length - 1} 件）` : "");
+  }
+  if (field === "notes") return typeof v === "string" ? `メモあり（${[...v].length}文字。中身は出しません）` : "メモあり";
   if (field === "login.fido2Credentials") return `パスキー ${v.length} 個` + (reveal ? "\n" + v.map((c) => c.rpId ?? "").join("\n") : "");
   if (field === "fields") return reveal ? v.map((f) => `${f.name ?? ""}: ${f.value ?? ""}`).join("\n") : `${v.length} 個（` + v.map((f) => f.name ?? "").join("、") + "）";
   if (SECRET.has(field) && !reveal) return typeof v === "string" ? `●●●●（${[...v].length}文字）` : "●●●●";
@@ -295,6 +311,14 @@ function refresh() {
   $("toA").checked = deltaTo === "a";
   $("toB").checked = deltaTo === "b";
   $("save").textContent = outMode === "all" ? "全部まとめて保存" : `${deltaTo.toUpperCase()}に足りない分を保存`;
+  // Writing straight into the board: only for the delta, and only into a side read from this board
+  const W = deltaTo.toUpperCase();
+  const canWrite = outMode === "delta" && both && Boolean(boards[W]);
+  $("writeBox").hidden = !canWrite;
+  if (canWrite) {
+    const d = mg.buildDelta(sides.A, sides.B, pairs, deltaTo);
+    $("write").textContent = `${W}（この基板）に直接書き込む: 追加 ${d.plain.items.length} 件、ゴミ箱へ ${d.remove.length} 件`;
+  }
   // Banner
   const banner = $("banner");
   if (!sides.A || !sides.B) {
@@ -357,6 +381,9 @@ function update() {
   if (!ready) return;
   // One side only: everything is "only", which turns the page into a converter
   pairs = mg.compare(sides.A ?? { items: [], folders: [] }, sides.B ?? { items: [], folders: [] });
+  // One side read from this board: the likely wish is to add what it lacks, straight into it
+  const boardSide = sides.A && sides.B ? (boards.A ? "a" : boards.B ? "b" : null) : null;
+  if (boardSide) { outMode = "delta"; deltaTo = boardSide; }
   show = null;
   refresh();
 }
@@ -417,8 +444,85 @@ async function save(mode) {
   }
 }
 $("save").onclick = () => save(outMode === "all" ? "all" : deltaTo);
+$("write").onclick = () => writeToBoard(deltaTo);
 $("optAll").onclick = () => { outMode = "all"; refresh(); };
 $("optDelta").onclick = (e) => { if (!(sides.A && sides.B)) return; outMode = "delta"; if (e.target.name === "to") deltaTo = e.target.value; refresh(); };
+
+// ---------------------------------------------------------------- writing into the board
+
+async function errorText(r) {
+  const j = await r.json().catch(() => ({}));
+  const m = j.ErrorModel?.Message ?? j.message ?? j.error_description ?? String(r.status);
+  return JA[m] ?? m;
+}
+
+// into = "a" | "b", a side opened with "この基板から取る". Adds what that side lacks through the same import
+// the apps use, and moves the items it should lose to the trash (restorable). One BOOT press (the login).
+async function writeToBoard(into) {
+  const S = into.toUpperCase();
+  const ctx = boards[S];
+  const wm = $("wm");
+  const btn = $("write");
+  if (!ctx || !sides.A || !sides.B) return;
+  const { plain, remove } = mg.buildDelta(sides.A, sides.B, pairs, into);
+  if (!plain.items.length && !remove.length) { wm.textContent = "足りない分はありません。書き込むものはありません。"; return; }
+  btn.disabled = $("save").disabled = true;
+  $("removeBox").hidden = true;
+  try {
+    // No backup file: added items can be deleted and removed ones go to the trash, both from the apps.
+    // 1. Log in like an app (BOOT)
+    wm.textContent = "基板のLEDが光っているあいだ（30秒以内）にBOOTボタンを押してください。";
+    const form = new URLSearchParams({
+      grant_type: "password", username: ctx.email, password: ctx.mph, scope: "api offline_access", client_id: "web",
+      deviceType: "14", deviceIdentifier: "tinywarden-merge", deviceName: "tinywarden-merge",
+    });
+    const t = await fetch("/identity/connect/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: form });
+    if (!t.ok) throw new Error(await errorText(t));
+    const auth = { Authorization: "Bearer " + (await t.json()).access_token };
+    const readBoard = async () => {
+      const r = await fetch("/api/sync?excludeDomains=true", { headers: auth, cache: "no-store" });
+      if (!r.ok) throw new Error("読み直せませんでした: " + (await errorText(r)));
+      const sync = await r.json();
+      return { sync, plain: (await tw.decryptSync(sync, ctx.userKey)).plain };
+    };
+    // 2. Stop if the board changed after it was opened (another app edited it): the choices were made on the old copy
+    wm.textContent = "基板の今の中身を確かめています…";
+    const now = await readBoard();
+    const changed = mg.compare(sides[S], now.plain).filter((p) => p.kind !== "same").length;
+    if (changed) throw new Error(`開いたあとに基板の中身が ${changed} 件変わっています。何も書き込んでいません。「この基板から取る」で開き直してください`);
+    // 3. Add (folders of the same name are reused)
+    if (plain.items.length) {
+      wm.textContent = `暗号化しています…（${plain.items.length} 件）`;
+      const body = await tw.importRequest(mg.remapFolders(plain, sides[S]), ctx.userKey);
+      wm.textContent = `書き込んでいます…（${plain.items.length} 件）`;
+      const r = await fetch("/api/ciphers/import", { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!r.ok) throw new Error("インポートが止まりました: " + (await errorText(r)));
+    }
+    // 4. Trash (not delete): the old copy of each replaced item and the ones chosen to drop
+    const failed = [];
+    for (const [i, x] of remove.entries()) {
+      wm.textContent = `ゴミ箱に移しています… ${i + 1} / ${remove.length}`;
+      const r = await fetch(`/api/ciphers/${encodeURIComponent(x.id)}/delete`, { method: "PUT", headers: auth });
+      if (!r.ok) failed.push(x);
+    }
+    // 5. Read back and show the new state (the comparison now runs against what the board holds)
+    wm.textContent = "読み直しています…";
+    const after = await readBoard();
+    sides[S] = after.plain;
+    update();
+    wm.textContent = `書き込みました: 追加 ${plain.items.length} 件、ゴミ箱へ ${remove.length - failed.length} 件。基板は今 ${after.plain.items.length} 件です。`
+      + "アプリと拡張機能で同期すると反映されます。ゴミ箱に移したものは、アプリのゴミ箱から戻せます。";
+    if (failed.length) {
+      $("removeTitle").textContent = `ゴミ箱に移せなかった項目（${failed.length} 件）。手で消してください`;
+      $("removeList").replaceChildren(...failed.map((r) => el("li", { text: [r.name ?? "（名前なし）", r.username ? ` / ${r.username}` : "", r.folder ? `（フォルダ: ${r.folder}）` : ""].join("") })));
+      $("removeBox").hidden = false;
+    }
+  } catch (e) {
+    wm.textContent = "書き込めませんでした: " + (e.message || e);
+  } finally {
+    btn.disabled = $("save").disabled = false;
+  }
+}
 
 buildSide("A");
 buildSide("B");

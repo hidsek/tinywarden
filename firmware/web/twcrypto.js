@@ -222,8 +222,9 @@ async function decTree(o, keys) {
   return o;
 }
 
-// Decrypts a tinywarden backup into a plain export. Returns {plain, skipped}; MacError = wrong password or
-// username. username is used when the file has none (format 2).
+// Decrypts a tinywarden backup into a plain export. Returns {plain, skipped, userKey}; MacError = wrong password
+// or username. username is used when the file has none (format 2). userKey is kept by the merge page to write the
+// result back to the board.
 export async function openTwBackup(doc, password, onProgress, username) {
   if (!isTwBackup(doc)) throw new Error("控えのファイルではありません");
   const sync = lowerFirst(doc.sync);
@@ -233,6 +234,12 @@ export async function openTwBackup(doc, password, onProgress, username) {
   const wrapped = sync.profile?.key ?? sync.userDecryption?.masterPasswordUnlock?.masterKeyEncryptedUserKey;
   if (!wrapped) throw new Error("控えに暗号化された保管庫の鍵がありません");
   const userKey = splitKey(await decBytes(wrapped, await stretch(mk)));
+  return { ...(await decryptSync(sync, userKey)), userKey };
+}
+
+// A /api/sync answer (any key case) -> {plain, skipped}, with the user key already unwrapped
+export async function decryptSync(syncAnyCase, userKey) {
+  const sync = lowerFirst(syncAnyCase);
   const folders = [];
   for (const f of sync.folders ?? []) folders.push({ id: f.id, name: await decString(f.name, userKey) });
   const items = [];
@@ -245,4 +252,65 @@ export async function openTwBackup(doc, password, onProgress, username) {
     items.push(item);
   }
   return { plain: { encrypted: false, folders, items }, skipped };
+}
+
+// ------------------------------------------------------------------ writing to the board (merge page)
+
+// Values the clients send in the clear; every other string is an EncString under the user key.
+const CLEAR = new Set(["id", "folderId", "organizationId", "collectionIds", "revisionDate", "creationDate", "deletedDate",
+  "archivedDate", "lastUsedDate", "passwordRevisionDate", "type", "match", "linkedId", "favorite", "reprompt"]);
+// Not part of a request (the board fills them in)
+const NOT_SENT = new Set(["id", "key", "object", "collectionIds", "organizationId", "revisionDate", "creationDate",
+  "deletedDate", "archivedDate", "edit", "viewPassword", "permissions", "organizationUseTotp", "attachments", "uriChecksum"]);
+
+async function encTree(v, keys, fido) {
+  if (Array.isArray(v)) {
+    const out = [];
+    for (const x of v) out.push(await encTree(x, keys, fido));
+    return out;
+  }
+  if (v && typeof v === "object") {
+    const out = {};
+    for (const [k, x] of Object.entries(v)) {
+      if (x === undefined) continue;
+      if (x === null) { out[k] = null; continue; }
+      if (k === "fido2Credentials") { out[k] = await encTree(x, keys, true); continue; }
+      // Passkeys: every field but creationDate is encrypted, numbers and booleans as text (as the clients do)
+      if (fido && k !== "creationDate" && typeof x !== "object") { out[k] = await enc(String(x), keys); continue; }
+      if (typeof x === "string" && !CLEAR.has(k)) { out[k] = x === "" ? null : await enc(x, keys); continue; }
+      out[k] = await encTree(x, keys, fido);
+    }
+    return out;
+  }
+  return v;
+}
+
+// One plain export item -> the body the clients send to create it, encrypted with the user key
+export async function encryptItem(item, userKey) {
+  const body = Object.fromEntries(Object.entries(item).filter(([k]) => !NOT_SENT.has(k)));
+  const out = await encTree(body, userKey, false);
+  out.organizationId = null;
+  out.key = null;
+  return out;
+}
+
+// plain export -> POST /api/ciphers/import body ({ciphers, folders, folderRelationships}), like the clients.
+// A folder whose id already exists on the board is reused there; the others are created.
+export async function importRequest(plain, userKey) {
+  const folders = [];
+  const index = new Map();
+  for (const f of plain.folders ?? []) {
+    index.set(f.id, folders.length);
+    folders.push({ id: f.id ?? null, name: await enc(f.name ?? "", userKey) });
+  }
+  const ciphers = [];
+  const folderRelationships = [];
+  for (const item of plain.items ?? []) {
+    const fi = item.folderId != null ? index.get(item.folderId) : undefined;
+    if (fi !== undefined) folderRelationships.push({ key: ciphers.length, value: fi });
+    const c = await encryptItem(item, userKey);
+    c.folderId = null;
+    ciphers.push(c);
+  }
+  return { ciphers, folders, folderRelationships };
 }

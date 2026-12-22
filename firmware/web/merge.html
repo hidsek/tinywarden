@@ -55,7 +55,7 @@ code{font-size:12px;word-break:break-all}
 </style>
 <h1>保管庫をまとめる</h1>
 <p>2つの保管庫を比べて、項目ごとにどちらを残すか選び、1つの<b>パスワード付きエクスポート</b>にまとめます。
-計算はすべてこのページの中で行い、中身は基板にもネットにも送りません（ページを閉じれば消えます）。
+計算はすべてこのページの中で行い、中身はネットに送りません（ページを閉じれば消えます）。基板に送るのは、「この基板に直接書き込む」を押したときの、暗号化した項目だけです。
 片方だけ開いて保存すれば、tinywardenの控えをインポートできる形に変えることもできます。
 <a href="/">管理ページへ戻る</a></p>
 
@@ -83,7 +83,8 @@ code{font-size:12px;word-break:break-all}
 
 <section id="out" hidden>
   <h2>保存</h2>
-  <p class="mute">どちらかを選んでから、ファイルのパスワードを決めて保存します。できるのは、パスワード付きのエクスポートです。インポートでファイルを開くのはアプリなので、相手がBitwardenでもVaultwardenでもtinywardenでも読めます。</p>
+  <p class="mute">どちらかを選んでから、ファイルのパスワードを決めて保存します。できるのは、パスワード付きのエクスポートです。インポートでファイルを開くのはアプリなので、相手がBitwardenでもVaultwardenでもtinywardenでも読めます。
+  片方を「この基板」で開いたときは、「足りない分だけ」でその側を選ぶと、ファイルを作らずに<b>この基板に直接書き込む</b>こともできます（保存ボタンの下に出ます）。</p>
   <div class="opts">
     <div class="opt" id="optAll">
       <h3>全部まとめる</h3>
@@ -103,6 +104,14 @@ code{font-size:12px;word-break:break-all}
   <option value="pbkdf2">PBKDF2 60万回（古いアプリや、Bitwarden以外のツールで読むとき）</option></select></label></p>
   <p><button id="save">全部まとめて保存</button></p>
   <p id="om"></p>
+  <div id="writeBox" class="opt sel" hidden>
+    <h3>ファイルを作らずに、この基板に直接書き込む</h3>
+    <p class="mute">エクスポートとインポートの代わりです。足りない分を基板のアカウントの鍵で暗号化して、アプリのインポートと同じ口で追加します。
+    古い方と「捨てる」を選んだものは<b>ゴミ箱に移します</b>（アプリのゴミ箱から戻せます）。ファイルは作りません。
+    BOOTボタンを1回押します。ファイルのパスワードは要りません。</p>
+    <p><button id="write">この基板に直接書き込む</button></p>
+    <p id="wm"></p>
+  </div>
   <p class="mute">AとBでパスワードが違う項目は、選ばなかった方のパスワードを、残した項目の「パスワードの履歴」に入れておきます（間違えて選んでも、あとから古いパスワードを確かめられます）。</p>
   <div id="removeBox" hidden><h2 id="removeTitle"></h2><p class="mute">インポートしたあとで、拡張機能やWeb保管庫から消してください（新しい方はインポートで入っています）。</p><ul id="removeList"></ul></div>
 </section>

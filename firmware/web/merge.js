@@ -214,3 +214,18 @@ export function buildDelta(expA, expB, pairs, into, nowIso = new Date().toISOStr
   plain.folders = plain.folders.filter((f) => used.has(f.id));
   return { plain, remove: remove.map((i) => ({ id: i.id, name: i.name, username: i.login?.username ?? null, folder: folderName(dstExp, i.folderId) })) };
 }
+
+// Before writing into a side directly: folders the target already has (same name) keep the target's
+// id, so the board reuses them instead of making a second folder of the same name.
+export function remapFolders(plain, targetExp) {
+  const have = new Map();
+  for (const f of targetExp?.folders ?? []) if (f?.name && f.id && !have.has(f.name)) have.set(f.name, f.id);
+  const idMap = new Map();
+  const folders = plain.folders.map((f) => {
+    const id = have.get(f.name) ?? f.id;
+    idMap.set(f.id, id);
+    return { id, name: f.name };
+  });
+  const items = plain.items.map((i) => (i.folderId ? { ...i, folderId: idMap.get(i.folderId) ?? i.folderId } : i));
+  return { ...plain, folders, items };
+}

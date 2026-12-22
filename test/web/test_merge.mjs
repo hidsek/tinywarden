@@ -152,5 +152,13 @@ await check("merged result survives a password-protected export round trip", asy
   eq(await tw.openProtectedExport(doc, "merge file pw"), out);
 });
 
+await check("remapFolders: a folder the target already has keeps the target's id", async () => {
+  const plain = { encrypted: false, folders: [{ id: "fb1", name: "仕事" }, { id: "fb3", name: "趣味" }],
+    items: [{ id: "1", folderId: "fb1" }, { id: "2", folderId: "fb3" }, { id: "3", folderId: null }] };
+  const out = m.remapFolders(plain, A);
+  eq(out.folders, [{ id: "fa1", name: "仕事" }, { id: "fb3", name: "趣味" }], "folders");
+  eq(out.items.map((i) => i.folderId), ["fa1", "fb3", null], "items");
+});
+
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log("all passed");

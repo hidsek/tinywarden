@@ -45,6 +45,7 @@ await check("Argon2id master key with the clients' settings equals OpenSSL", asy
     console.log("     (OpenSSL 3.2+ with ARGON2ID not available, skipped)");
     return;
   }
+  if (!/^[0-9a-f]{64}$/.test(ref)) { console.log("     (this openssl has no ARGON2ID, e.g. macOS LibreSSL; skipped)"); return; }
   eq(hex(mk), ref, "master key");
 });
 
@@ -175,6 +176,44 @@ for (const [label, pre] of [["PBKDF2", { kdf: 0, kdfIterations: 5000, kdfMemory:
     eq(await loginHash(" me@example.com ", "pw ゆ", pre), want, "hash");
   });
 }
+
+await check("importRequest: encrypts like the clients and decrypts back to the same items", async () => {
+  const userKey = tw.splitKey(globalThis.crypto.getRandomValues(new Uint8Array(64)));
+  const plain = {
+    encrypted: false,
+    folders: [{ id: "f1", name: "仕事" }],
+    items: [
+      { id: "x1", type: 1, name: "GitHub", notes: "", folderId: "f1", favorite: true, reprompt: 0, organizationId: null, collectionIds: null,
+        revisionDate: "2026-05-01T00:00:00Z", creationDate: "2026-01-01T00:00:00Z",
+        login: { username: "me", password: "pw", totp: null, passwordRevisionDate: "2026-04-01T00:00:00Z",
+          uris: [{ match: null, uri: "https://github.com" }],
+          fido2Credentials: [{ credentialId: "abc", keyType: "public-key", counter: 3, discoverable: true, rpId: "github.com", creationDate: "2026-02-01T00:00:00Z" }] },
+        fields: [{ name: "PIN", value: "1234", type: 1, linkedId: null }],
+        passwordHistory: [{ lastUsedDate: "2026-03-01T00:00:00Z", password: "old" }] },
+      { id: "x2", type: 2, name: "メモ", notes: "text", folderId: null, secureNote: { type: 0 } },
+    ],
+  };
+  const req = await tw.importRequest(plain, userKey);
+  eq(req.folderRelationships, [{ key: 0, value: 0 }], "relationships");
+  eq(req.folders[0].id, "f1", "folder id kept");
+  const c = req.ciphers[0];
+  for (const v of [c.name, c.login.username, c.login.password, c.login.uris[0].uri, c.fields[0].name, c.fields[0].value,
+    c.passwordHistory[0].password, c.login.fido2Credentials[0].counter, c.login.fido2Credentials[0].discoverable, req.folders[0].name]) {
+    if (!tw.isEncString(v)) throw new Error("not encrypted: " + v);
+  }
+  eq([c.type, c.favorite, c.reprompt, c.notes, c.folderId, c.key, c.id, c.revisionDate], [1, true, 0, null, null, null, undefined, undefined], "clear fields");
+  eq([c.login.passwordRevisionDate, c.login.fido2Credentials[0].creationDate, c.passwordHistory[0].lastUsedDate, c.fields[0].type, req.ciphers[1].secureNote.type],
+    ["2026-04-01T00:00:00Z", "2026-02-01T00:00:00Z", "2026-03-01T00:00:00Z", 1, 0], "clear values");
+  // What the board stores is what sync returns: decrypt it with the same key
+  const sync = { folders: [{ id: "f1", name: req.folders[0].name }],
+    ciphers: req.ciphers.map((x, i) => ({ ...x, id: "n" + i, folderId: i === 0 ? "f1" : null, revisionDate: "2026-06-01T00:00:00Z", deletedDate: null, object: "cipherDetails" })) };
+  const back = (await tw.decryptSync(sync, userKey)).plain;
+  eq(back.folders, [{ id: "f1", name: "仕事" }], "folders back");
+  eq(back.items[0].login.username, "me", "username back");
+  eq(back.items[0].login.fido2Credentials[0].counter, "3", "passkey counter as text");
+  eq(back.items[0].fields[0].value, "1234", "field back");
+  eq(back.items[1].notes, "text", "note back");
+});
 
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log("all passed");

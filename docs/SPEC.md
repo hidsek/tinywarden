@@ -1,4 +1,4 @@
-# tinywarden 仕様書（v0.3.0）
+# tinywarden 仕様書（v0.4.0）
 
 決まった内容だけを書く。理由・経緯・測った結果・未解決の点は [DECISIONS.md](DECISIONS.md)（検討記録）に書く。使い方は [MANUAL.md](MANUAL.md)。
 
@@ -222,7 +222,7 @@ KDFを変えると（`POST /s/kdf`）、`key`、`kdf*`、`securityStamp`、`pwSa
 | `POST /s/backup` | 控え。ヘッダー `X-Confirm: backup` と、本文 `{"masterPasswordHash"}`（ログインと同じハッシュ。管理ページがブラウザの中で、PBKDF2かArgon2idで計算する）が必要。ログインと同じく、ボタン、失敗の回数（10回で全消去）で確かめてから、`{"tinywarden_backup":2, "saved", "prelogin":{kdf…}, "sync":{同期と同じもの。プロフィールの email と salt は null}}` を返す（暗号化されたまま。ユーザー名は入れない。開くときに入れる） |
 | `POST /s/kdf/key` | KDFの変更の1段目。ヘッダー `X-Confirm: kdf`、本文 `{"masterPasswordHash"}`。ログインと同じく、ボタンと失敗の回数で確かめてから、`{"key"（今のマスターキーで包んだユーザーキー）, "kdf", "kdfIterations", "kdfMemory", "kdfParallelism", "token"}` を返す。`token` は32バイトの乱数のbase64url、メモリだけに持ち、2分で切れる |
 | `POST /s/kdf` | KDFの変更の2段目。ヘッダー `X-Confirm: kdf`、本文 `{"token", "masterPasswordHash"（新しいマスターキーから）, "key"（新しいマスターキーで包み直したユーザーキー、EncStringの種類2）, "kdf", "kdfIterations", "kdfMemory", "kdfParallelism"}`。`token` は合っていても違っていても1回で捨てる。KDFの範囲: PBKDF2は600,000〜2,000,000回、Argon2idは回数2〜10、メモリ16〜1024MiB、並列1〜16。見出しを1回で書き換え（5の「アカウントの見出し」）、署名の鍵を作り直して、全員をログアウトさせる。`{"ok": true}` |
-| `GET /merge` | 保管庫をまとめるページ（MANUAL参照）。`firmware/web/merge.html`、スクリプトは `/web/merge-ui.js`、`/web/merge.js`。管理ページと同じCSP、`Cache-Control: no-store`。基板に送るのは「この基板から取る」のときの `/identity/accounts/prelogin` と `/s/backup` だけ |
+| `GET /merge` | 保管庫をまとめるページ（MANUAL参照）。`firmware/web/merge.html`、スクリプトは `/web/merge-ui.js`、`/web/merge.js`。管理ページと同じCSP、`Cache-Control: no-store`。基板に送るのは「この基板から取る」のときの `/identity/accounts/prelogin` と `/s/backup`、「この基板に直接書き込む」のときのアプリと同じ `/identity/connect/token`（BOOT）、`/api/sync`、`/api/ciphers/import`、`PUT /api/ciphers/{id}/delete` だけ（ファームウェアの変更なし） |
 | `GET /manual` | 使い方のページ。`docs/MANUAL.md`、`SETUP.md` と英語版を、ビルドのときに `tools/md2html.py` で1枚のHTMLにしてgzipで埋め込んだもの（`Content-Encoding: gzip`、管理ページと同じCSP） |
 | `GET /web/*` | 管理ページが使うスクリプト（`firmware/web/` をファームウェアに埋め込んだもの）。`status.js`、`twcrypto.js`（PBKDF2・Argon2id・EncString・エクスポート）、`merge-ui.js`、`merge.js`。`Cache-Control: no-cache`、`X-Content-Type-Options: nosniff`。ただし `unlock.js`（鍵を外す欄）と `vendor/noble-hashes/`（Argon2id、`@noble/hashes` 2.0.1、MIT）は鍵が掛かっていても返す |
 | `POST /s/wipe` | 全消去。ヘッダー `X-Confirm: wipe-all` が必要。ボタンを押させてから、`storage` を消去し、保存用の鍵、`fails`、トークン、セッションを戻す。`setup` 区画は消さない（アカウントを作った時点で、もう消えている） |
