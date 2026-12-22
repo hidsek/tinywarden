@@ -184,6 +184,18 @@ If the first board breaks, plug in the second and log in, and you have the vault
 - A backup from the status page or `tw_backup.py` (Example 1b): first run `python3 -I tools/tw_backup.py decrypt backup.json out.json` to make a password-protected export, then import `out.json` (you are asked for the file password).
 - There is no feature to write a board's encrypted data straight onto another board. Importing into a new account works with any destination and is more reliable.
 
+## Updating to a newer version (v0.3 and later)
+
+Between v0.3 and later versions the storage format and the certificate stay the same. **Flashing alone keeps the vault and the certificate.** A version that changes the storage format will say so in its release notes (and then needs steps like "Moving from v0.2 to v0.3" below).
+
+1. On the status page, **save a backup** (just in case) and note the item count
+2. On the flasher page ( https://hidsek.github.io/tinywarden/ ), flash **without ticking "Erase device"**. Press RST when done
+3. Open the status page and check that the version is the new one and that **the item count is the same as before**
+4. Every extension and app has been logged out: log in again (BOOT). The certificate did not change, so there is nothing to re-trust
+
+- The flasher page writes a new setup code every time. A board that has an account does not use it, so it can be ignored
+- **If an older version (before v0.3) was flashed:** it cannot read a v0.3+ vault, and the status page says "未登録" (no user) and 0 items. **The data is still there** (as records it cannot read). **Do not create an account or import anything** at this point (that would start writing a new account's records). Flash v0.3 or later again and the vault opens as before. The older version does re-create the certificate, though, so trust it again on each device ([SETUP.en.md](SETUP.en.md))
+
 ## Moving from v0.2 to v0.3
 
 v0.3 changed how the vault is stored (the username is not stored, everything is encrypted). **A v0.2 vault cannot be opened by v0.3.** Nothing is migrated on the board; move it like this:
