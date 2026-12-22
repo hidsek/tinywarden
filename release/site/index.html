@@ -26,7 +26,7 @@ esp-web-install-button{display:block;margin:16px 0}
 <li>パソコンの <b>Chrome か Edge</b> で、このページを開く（スマホやSafari、Firefoxは書き込みに使えません）</li>
 <li>基板をUSBで挿し、<b>書き込みモード</b>にする: BOOTを押したまま、RSTを押して離し、BOOTを離す</li>
 <li>下のボタンを押し、出てきた一覧から基板（「USB JTAG/serial debug unit」など）を選ぶ</li>
-<li><b>はじめて書き込むとき</b>は「Erase device（全部消す）」にチェックを入れる。<span class="warn"><b>すでに保管庫が入っている基板では、チェックを入れない</b>（入れると保管庫も証明書も消えます）</span>。<b>v0.2から上げるときは例外</b>で、先にエクスポートしてからチェックを入れて書き込み、インポートし直します（v0.3はv0.2の保管庫を開けません。<a href="https://github.com/hidsek/tinywarden/blob/main/docs/MANUAL.md">MANUAL</a>の「v0.2からv0.3に移す」）</li>
+<li>「Install tinywarden」を押すと、次の画面に「Erase device（全部消す）」のチェックが出る。<b>はじめて書き込むとき</b>はチェックを入れる。<span class="warn"><b>すでに保管庫が入っている基板では、チェックを入れない</b>（入れると保管庫も証明書も消えます）</span>。<b>v0.2から上げるときは例外</b>で、先にエクスポートしてからチェックを入れて書き込み、インポートし直します（v0.3はv0.2の保管庫を開けません。<a href="https://github.com/hidsek/tinywarden/blob/main/docs/MANUAL.md">MANUAL</a>の「v0.2からv0.3に移す」）</li>
 <li><b>新しい版に上げるとき</b>（v0.3以降）は、先に管理ページで「控えを保存」し、チェックを入れずに書き込みます。保管庫と証明書は残ります。書き込むと拡張機能とアプリはログアウトするので、ログインし直し、管理ページで版と件数を確かめます（MANUALの「新しい版に上げる」）</li>
 <li>終わったら、基板のRSTを押して起動する</li>
 </ol>
@@ -54,7 +54,7 @@ esp-web-install-button{display:block;margin:16px 0}
 <li>Open this page in <b>Chrome or Edge</b> on a computer (phones, Safari and Firefox cannot flash)</li>
 <li>Plug the board in over USB and put it in <b>download mode</b>: hold BOOT, press and release RST, release BOOT</li>
 <li>Press the button above and pick the board from the list (e.g. "USB JTAG/serial debug unit")</li>
-<li>On a <b>first install</b>, tick "Erase device". <span class="warn"><b>On a board that already holds a vault, do not tick it</b> (it wipes the vault and the certificate)</span>. <b>Coming from v0.2 is the exception</b>: export first, flash with it ticked, and import again (v0.3 cannot open a v0.2 vault; <a href="https://github.com/hidsek/tinywarden/blob/main/docs/MANUAL.en.md">MANUAL</a>, "Moving from v0.2 to v0.3")</li>
+<li>Press "Install tinywarden"; the next screen has an "Erase device" box. On a <b>first install</b>, tick it. <span class="warn"><b>On a board that already holds a vault, do not tick it</b> (it wipes the vault and the certificate)</span>. <b>Coming from v0.2 is the exception</b>: export first, flash with it ticked, and import again (v0.3 cannot open a v0.2 vault; <a href="https://github.com/hidsek/tinywarden/blob/main/docs/MANUAL.en.md">MANUAL</a>, "Moving from v0.2 to v0.3")</li>
 <li><b>To update</b> (v0.3 and later), save a backup on the status page first and flash without ticking it. The vault and the certificate stay. Flashing logs every extension and app out: log in again and check the version and item count on the status page (MANUAL, "Updating to a newer version")</li>
 <li>When done, press RST on the board to start it</li>
 </ol>
