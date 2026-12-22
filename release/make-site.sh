@@ -22,7 +22,8 @@ IDX="$(mktemp -d)/index"
 trap 'rm -rf "$WORK" "$(dirname "$IDX")"' EXIT
 cp "$ART/$BIN" "$WORK/"
 sed -e "s/{{VERSION}}/$V/g" -e "s/{{SHA256}}/$SHA/g" -e "s/{{BIN}}/$BIN/g" "$REL/site/index.html" > "$WORK/index.html"
-# manifest.json: for esptool users and as a fallback; the page builds its own with the setup code
+# manifest.json: a plain fallback (whole image at 0x0, which re-creates the certificate on an update). The page
+# builds its own: the image split around NVS, plus the setup code
 cat > "$WORK/manifest.json" <<JSON
 {
   "name": "tinywarden",

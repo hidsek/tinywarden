@@ -79,7 +79,12 @@ esptool.py --chip esp32s3 write_flash 0x3F0000 setup.bin
 
 RSTを押すと起動します。Espressifのブラウザ用の書き込みツール（https://espressif.github.io/esptool-js/ 、ChromeかEdge）に、同じファイルをアドレス `0x0` で渡す方法もあります。
 
-すでに保管庫が入っている基板を更新するときは、`erase_flash` を飛ばします。イメージを書き込んでも、保管庫と証明書はそのまま残ります。それでも、先に控えを取ってください。**v0.2から上げるとき:** v0.3は保存の形が違い、v0.2の保管庫を開けません。先にエクスポートして、消してから、インポートし直します（[docs/MANUAL.md](docs/MANUAL.md)「v0.2からv0.3に移す」）。
+すでに保管庫が入っている基板を更新するときは、`erase_flash` を飛ばし、先に控えを取ってください。保管庫はイメージの終わりより後ろにあるので、残ります。ただしイメージは、NVS（`0x9000`〜`0x10000`。証明書が入っている）の区間を `0xFF` で埋めているので、`0x0` に丸ごと書くと証明書が作り直されます（各機器で入れ直しが要ります）。証明書を残すには、書き込みのページと同じように2つに分けて書きます:
+```sh
+dd if=tinywarden-<version>-esp32s3.bin of=boot.bin bs=4096 count=9    # 0x0〜0x9000: ブートローダーとパーティション表
+dd if=tinywarden-<version>-esp32s3.bin of=app.bin bs=4096 skip=16     # 0x10000〜: ファームウェア
+esptool.py --chip esp32s3 write_flash 0x0 boot.bin 0x10000 app.bin
+```**v0.2から上げるとき:** v0.3は保存の形が違い、v0.2の保管庫を開けません。先にエクスポートして、消してから、インポートし直します（[docs/MANUAL.md](docs/MANUAL.md)「v0.2からv0.3に移す」）。
 
 このバイナリは、タグを付けたソースから、`firmware/sdkconfig.defaults` だけで作っています（開発用の設定はオフ）。証明書と鍵は、基板ごとに初めて起動したときに作るので、イメージの中に秘密の情報は入っていません。
 

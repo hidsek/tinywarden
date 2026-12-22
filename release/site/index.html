@@ -39,30 +39,61 @@ esp-web-install-button{display:block;margin:16px 0}
   <span slot="not-allowed"><p class="warn">このページはHTTPSで開く必要があります。</p></span>
 </esp-web-install-button>
 
-<p class="mute">書き込むファイル: <code>tinywarden-v{{VERSION}}-esp32s3.bin</code>（SHA-256 <code>{{SHA256}}</code>）。同じものがGitHubのReleasesにもあります。<code>esptool.py --chip esp32s3 write_flash 0x0 &lt;ファイル&gt;</code> でも書き込めます（そのときは初回コードは入りません。アカウントを作ってから、そのアカウントで管理ページを開きます。コードを入れるなら <code>tools/setup_code.py</code> と <code>write_flash 0x3F0000</code>）。</p>
+<p class="mute">書き込むファイル: <code>tinywarden-v{{VERSION}}-esp32s3.bin</code>（SHA-256 <code>{{SHA256}}</code>）。同じものがGitHubのReleasesにもあります。このページは、ファイルを2つに分けて書き、<code>0x9000</code>〜<code>0x10000</code>（NVS。証明書が入っている）を飛ばすので、上げても証明書は残ります。<code>esptool.py --chip esp32s3 write_flash 0x0 &lt;ファイル&gt;</code> でも書き込めますが、そのときはこの区間も上書きされ、証明書が作り直されます（保管庫は残ります）。また、初回コードは入りません。アカウントを作ってから、そのアカウントで管理ページを開きます。コードを入れるなら <code>tools/setup_code.py</code> と <code>write_flash 0x3F0000</code>）。</p>
 
 <h2>書き込んだあと</h2>
 <p>基板を挿すと、パソコンやスマホに新しい有線LANとして見えます（基板は <code>192.168.237.1</code>）。証明書を信頼させてから、Bitwardenの拡張機能かアプリで、サーバーのURLを <code>https://192.168.237.1</code> にします。機器ごとの手順は <a href="https://github.com/hidsek/tinywarden/blob/main/docs/SETUP.md">SETUP.md</a>。</p>
 
-<h2>English</h2>
-<p>Flash tinywarden v{{VERSION}} (an unofficial, experimental Bitwarden-compatible server on an ESP32-S3 over USB) from Chrome or Edge on a computer. Put the board in download mode (hold BOOT, press and release RST, release BOOT), press the button above and pick the board. Tick "Erase device" only on a first install: it wipes any vault and certificate. To update (v0.3 and later), save a backup on the status page first and flash without ticking it: the vault and the certificate stay; apps are logged out, so log in again and check the version and item count (MANUAL, "Updating to a newer version"). Press RST when done. The page shows a one-time setup code and writes its hash to the board; until an account exists, it unlocks the board's status page, so note it before flashing. Coming from v0.2: export first, then flash with "Erase device" and import again (v0.3 cannot open a v0.2 vault). Not affiliated with Bitwarden, Inc.; not audited. See the <a href="https://github.com/hidsek/tinywarden">README</a>.</p>
+<h2 lang="en">English</h2>
+<div lang="en">
+<p>Flash tinywarden (an unofficial Bitwarden-compatible server you plug in over USB) firmware <b>v{{VERSION}}</b> onto an ESP32-S3 board from the browser.</p>
+<p class="box warn"><b>Unofficial and experimental.</b> Not affiliated with Bitwarden, Inc., and not audited. The board's flash is not locked, so whoever holds the board can read the ciphertext (the board does not store the username, so they must guess the username and the master password together). The defence rests on a long master password and an unusual username. Always keep a backup somewhere else. See the <a href="https://github.com/hidsek/tinywarden">README</a> on GitHub.</p>
+
+<h3>Flash</h3>
+<ol>
+<li>Open this page in <b>Chrome or Edge</b> on a computer (phones, Safari and Firefox cannot flash)</li>
+<li>Plug the board in over USB and put it in <b>download mode</b>: hold BOOT, press and release RST, release BOOT</li>
+<li>Press the button above and pick the board from the list (e.g. "USB JTAG/serial debug unit")</li>
+<li>On a <b>first install</b>, tick "Erase device". <span class="warn"><b>On a board that already holds a vault, do not tick it</b> (it wipes the vault and the certificate)</span>. <b>Coming from v0.2 is the exception</b>: export first, flash with it ticked, and import again (v0.3 cannot open a v0.2 vault; <a href="https://github.com/hidsek/tinywarden/blob/main/docs/MANUAL.en.md">MANUAL</a>, "Moving from v0.2 to v0.3")</li>
+<li><b>To update</b> (v0.3 and later), save a backup on the status page first and flash without ticking it. The vault and the certificate stay. Flashing logs every extension and app out: log in again and check the version and item count on the status page (MANUAL, "Updating to a newer version")</li>
+<li>When done, press RST on the board to start it</li>
+</ol>
+
+<div class="box"><b>Setup code: <code id="code-en">(making)</code></b><br>
+<span class="mute">Made anew each time this page opens and flashed with the firmware. Until an account exists, it unlocks the board's status page (<code>https://192.168.237.1/</code>). <b>Note it before flashing</b> (it changes when the page is reopened). It is erased from the board when the account is created; the board keeps only its hash.</span></div>
+
+<p class="mute">Image: <code>tinywarden-v{{VERSION}}-esp32s3.bin</code> (SHA-256 <code>{{SHA256}}</code>), the same as on GitHub Releases. This page writes it in two pieces and skips <code>0x9000</code>–<code>0x10000</code> (NVS: the certificate), so an update keeps the certificate. With esptool, <code>esptool.py --chip esp32s3 write_flash 0x0 &lt;file&gt;</code> writes over that area too, which re-creates the certificate (the vault stays); no setup code is written then (open the status page with the account once it exists, or write one with <code>tools/setup_code.py</code> at <code>0x3F0000</code>).</p>
+
+<h3>After flashing</h3>
+<p>Plugged in, the board appears as a new wired network on the computer or phone (the board is <code>192.168.237.1</code>). Trust its certificate, then set the server URL to <code>https://192.168.237.1</code> in the Bitwarden extension or app. Steps per device: <a href="https://github.com/hidsek/tinywarden/blob/main/docs/SETUP.en.md">SETUP.en.md</a>.</p>
+</div>
 <script type="module">
 // One-time setup code (same as tools/setup_code.py): 12 characters, 60 bits. The board's "setup"
 // partition (0x3F0000) gets "SC" 1 0 | salt 16 | SHA-256(salt || code) | 0xFF up to 4 KB.
 const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const r = crypto.getRandomValues(new Uint8Array(12));
 const code = Array.from(r, (b) => A[b & 31]).join("");
-document.getElementById("code").textContent = code.match(/.{4}/g).join("-");
+document.getElementById("code").textContent = document.getElementById("code-en").textContent = code.match(/.{4}/g).join("-");
 const salt = crypto.getRandomValues(new Uint8Array(16));
 const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array([...salt, ...new TextEncoder().encode(code)])));
 const img = new Uint8Array(4096).fill(0xff);
 img.set([0x53, 0x43, 1, 0], 0); img.set(salt, 4); img.set(hash, 20);
 const setupUrl = URL.createObjectURL(new Blob([img], { type: "application/octet-stream" }));
-// The manifest is made here so it can carry the setup image; part paths must be absolute for a blob manifest
+// The merged image is 0xFF between the partition table and the app, over NVS (0x9000-0x10000: the
+// certificate, the failure counter, the clock). Written whole, an update would erase it. So it is split:
+// bootloader + partition table (0x0-0x9000) and the app (0x10000-), and NVS is never touched.
+const NVS_START = 0x9000, APP_START = 0x10000;
+const bin = new Uint8Array(await (await fetch("{{BIN}}", { cache: "no-store" })).arrayBuffer());
+const sha = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bin)), (b) => b.toString(16).padStart(2, "0")).join("");
+if (sha !== "{{SHA256}}") throw new Error("image checksum mismatch");
+if (!bin.subarray(NVS_START, APP_START).every((b) => b === 0xff)) throw new Error("unexpected data over NVS");
+const part = (u8) => URL.createObjectURL(new Blob([u8], { type: "application/octet-stream" }));
+// The manifest is made here so it can carry the pieces and the setup image (blob URLs)
 const manifest = {
   name: "tinywarden", version: "{{VERSION}}", new_install_prompt_erase: true,
   builds: [{ chipFamily: "ESP32-S3", parts: [
-    { path: new URL("{{BIN}}", location.href).href, offset: 0 },
+    { path: part(bin.subarray(0, NVS_START)), offset: 0 },
+    { path: part(bin.subarray(APP_START)), offset: APP_START },
     { path: setupUrl, offset: 0x3F0000 },
   ] }],
 };

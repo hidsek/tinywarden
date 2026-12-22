@@ -79,7 +79,12 @@ The setup code only opens the status page before an account exists. Without it, 
 
 Press RST to start it. Or use Espressif's browser flasher (https://espressif.github.io/esptool-js/, Chrome or Edge) with the same file at address `0x0`.
 
-To update a board that already holds a vault, skip `erase_flash`: writing the image leaves the vault and the certificate alone. Take a backup first anyway. **Coming from v0.2:** v0.3 stores the vault differently and cannot open a v0.2 vault; export first, erase, and import (see [docs/MANUAL.en.md](docs/MANUAL.en.md), "Moving from v0.2 to v0.3").
+To update a board that already holds a vault, skip `erase_flash` and take a backup first. The vault lies past the end of the image and is left alone. The image is `0xFF` over NVS (`0x9000`-`0x10000`, which holds the certificate), so writing it whole at `0x0` re-creates the certificate (trust it again on every device). To keep the certificate, write it in two pieces, as the web flasher does:
+```sh
+dd if=tinywarden-<version>-esp32s3.bin of=boot.bin bs=4096 count=9    # 0x0-0x9000: bootloader and partition table
+dd if=tinywarden-<version>-esp32s3.bin of=app.bin bs=4096 skip=16     # 0x10000-: the app
+esptool.py --chip esp32s3 write_flash 0x0 boot.bin 0x10000 app.bin
+``` **Coming from v0.2:** v0.3 stores the vault differently and cannot open a v0.2 vault; export first, erase, and import (see [docs/MANUAL.en.md](docs/MANUAL.en.md), "Moving from v0.2 to v0.3").
 
 The binary is built from the tagged source with only `firmware/sdkconfig.defaults` (development options off). Each board makes its own certificate and keys at first boot; nothing secret is in the image.
 
